@@ -180,8 +180,15 @@ main(int argc, char **argv)
     gtk_widget_set_opacity(win, 0.8);
 
     GtkWidget *sw = gtk_scrolled_window_new(NULL, NULL);
+    /* Vertical policy MUST be EXTERNAL, not NEVER: GtkScrolledWindow only
+     * attaches its touch pan/kinetic gestures in GTK_PHASE_CAPTURE when
+     * exactly one axis is scrollable (may_vscroll() == policy EXTERNAL or a
+     * visible bar).  With NEVER on both axes the pan gesture sits at
+     * GTK_PHASE_NONE, the touch is never claimed, VTE receives the emulated
+     * pointer press and the drag selects text instead of moving the sheet.
+     * EXTERNAL draws no scrollbar but keeps the axis scrollable. */
     gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(sw),
-                                   GTK_POLICY_NEVER, GTK_POLICY_NEVER);
+                                   GTK_POLICY_NEVER, GTK_POLICY_EXTERNAL);
     gtk_scrolled_window_set_overlay_scrolling(GTK_SCROLLED_WINDOW(sw), FALSE);
     gtk_scrolled_window_set_kinetic_scrolling(GTK_SCROLLED_WINDOW(sw), TRUE);
     gtk_widget_set_hexpand(sw, TRUE);
