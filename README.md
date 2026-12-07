@@ -2,6 +2,8 @@
 
 A terminal that behaves like a long sheet of paper.
 
+![paperterm rolling: 40 lines fed one at a time, then chunks of 40 arriving at once](docs/demo.gif)
+
 Two things differ from every other Linux terminal I could find:
 
 1. **Finger drag pans the sheet.** On a touchscreen, dragging scrolls the
