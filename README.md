@@ -17,6 +17,13 @@ Two things differ from every other Linux terminal I could find:
 Both come from the same fact: the terminal is rendered at sub-row pixel
 offsets, so no pixel ever moves in a line-sized jump.
 
+On top of that the surface carries **ink and water**: a shortening trail of the
+last frames (old ink glowing back through the new one, `max(current, 0.45 ×
+history)` added at 10%) and a light grain that drifts upward at a third of the
+sheet's speed, so the whole thing reads as falling water rather than a still
+screen. Trails drop after 300 ms of stillness, so a terminal left at a prompt is
+not left in a haze.
+
 ## Why a new program
 
 The engine is VTE (the widget behind gnome-terminal and mate-terminal), placed
@@ -62,8 +69,17 @@ PAPERTERM_DEBUG=1 paperterm
 
 ## Configuration
 
-There is no config file yet; the values below are constants at the top of
-`paperterm.c`:
+There is no config file yet. These environment variables tune it live:
+
+| variable | default | meaning |
+|---|---|---|
+| `PAPERTERM_TAU` | `0.08` | how fast the belt catches up: seconds of backlog consumed per second of rolling; lower is snappier |
+| `PAPERTERM_GHOST` | `0.45` | per-frame trail decay; `0` disables ghosting, `0.9` is a long smear |
+| `PAPERTERM_GHOST_GAIN` | `0.10` | how strongly the trail is added back |
+| `PAPERTERM_NOISE` | `0.035` | grain opacity; `0` disables it |
+| `PAPERTERM_DEBUG` | unset | log every roll frame to stderr |
+
+Everything else is a constant at the top of `paperterm.c`:
 
 | constant | meaning |
 |---|---|
