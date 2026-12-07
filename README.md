@@ -67,6 +67,19 @@ Debug the roll (one line per animation frame):
 PAPERTERM_DEBUG=1 paperterm
 ```
 
+Replaying a burst in the debug log is slow, so `tests/roll_sim.c` models the
+loop in `on_frame` — VTE's pin included — without needing GTK or a display, and
+reports how far the sheet moves inside a single frame:
+
+```sh
+gcc -O2 -o /tmp/roll_sim tests/roll_sim.c -lm
+/tmp/roll_sim old   # first overflow: 18.20 px in one frame — the whole row
+/tmp/roll_sim       # first overflow: 3.79 px per frame — a roll
+```
+
+The constants are copies of the ones in `paperterm.c`; keep them in step when
+you tune the belt.
+
 ## Configuration
 
 There is no config file yet. These environment variables tune it live:
@@ -93,8 +106,11 @@ Font family and size are in `main()` (`Geist Mono 16`).
 
 ## Known limits
 
-- The first line that overflows a fresh terminal still jumps one line: at that
-  moment the view really is at the bottom and there is nowhere above it to rest.
+- A burst larger than the belt can carry still arrives faster than it rolls.
+  Output is pulled at up to `ROLL_MAX_SPEED` (3600 px/s — three rows a frame at
+  60 Hz), so a 400-line paste reads as a fast scroll rather than a pour.
+  Single lines, including the first line that overflows a fresh terminal, roll
+  like any other row.
 - Scrollback is fixed at 10 000 lines (`-1` for unlimited) and fonts/colours
   are compiled in; a config file is not written yet.
 - Touch panning is GTK's, so it inherits GTK's kinetic feel — no custom
