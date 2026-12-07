@@ -261,6 +261,7 @@ on_frame(GtkWidget *w, GdkFrameClock *clock, gpointer data)
         st->following = (cur >= target - BOTTOM_SLOP);
 
     /* New rows landed.  If we were pinned before they arrived, keep pinned. */
+    double grew = target - st->last_target;   /* px the buffer grew by */
     if (target > st->last_target + 0.001) {
         if (cur >= st->last_target - BOTTOM_SLOP)
             st->following = TRUE;
@@ -271,8 +272,30 @@ on_frame(GtkWidget *w, GdkFrameClock *clock, gpointer data)
     if (rest < lower)
         rest = lower;
 
-    if (st->following && cur > rest && cur - rest <= 3.0) {
-        /* VTE just re-pinned us, or we overshot: settle onto the rest line. */
+    /* VTE pins the view to the bottom whenever the buffer grows and it thinks
+     * we are already there.  Once the sheet can scroll that is harmless — we
+     * rest a pixel short of the bottom, so VTE never considers us pinned and
+     * leaves the roll alone.  But on a fresh terminal the first overflow has
+     * value == lower == bottom, so the pin moves the whole screen up a full
+     * row with no scroll range to roll through: the one jump this program
+     * used to have.
+     *
+     * Undo the pin by exactly the distance the buffer grew and the row is
+     * just a row again: the belt carries it in like any other line. */
+    if (st->following && grew > 0.0 && cur > rest && cur - rest <= grew + 3.0) {
+        double rewound = cur - grew;
+        if (rewound < lower)
+            rewound = lower;
+        if (rewound < cur) {
+            gtk_adjustment_set_value(st->adj, rewound);
+            st->our_value = gtk_adjustment_get_value(st->adj);
+            cur = st->our_value;
+            if (st->debug)
+                fprintf(stderr, "rewind grew=%.2f value=%.3f rest=%.3f\n",
+                        grew, cur, rest);
+        }
+    } else if (st->following && cur > rest && cur - rest <= 3.0) {
+        /* plain overshoot: settle onto the rest line */
         gtk_adjustment_set_value(st->adj, rest);
         st->our_value = gtk_adjustment_get_value(st->adj);
         cur = st->our_value;
