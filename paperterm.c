@@ -33,7 +33,7 @@ static const char *BRIGHT[8] = {
 
 /* how quickly the sheet catches up to new output: a backlog of ROLL_TAU
  * seconds' worth is consumed per second of rolling */
-#define ROLL_TAU      0.080
+#define ROLL_TAU      0.080   /* default; PAPERTERM_TAU overrides */
 /* belt speed limits, px/s: slow enough to read, fast enough to keep up */
 #define ROLL_MIN_SPEED 200.0
 #define ROLL_MAX_SPEED 3600.0
@@ -73,12 +73,15 @@ typedef struct {
     cairo_pattern_t *noise;
     int w, h;
     double decay;        /* per-frame ghost decay; 0 disables ghosting */
+    double gain;         /* how strongly the trail is added back */
     double noise_alpha;  /* grain opacity; 0 disables grain */
     double noise_off;    /* px the grain has drifted up */
     double last_s;       /* last paint, used to drop stale trails when idle */
 } FxState;
 
-static FxState fx = { .decay = 0.70, .noise_alpha = 0.07 };
+static double roll_tau = ROLL_TAU;
+
+static FxState fx = { .decay = 0.45, .gain = 0.10, .noise_alpha = 0.035 };
 
 static void
 apply_colors(VteTerminal *t)
@@ -106,11 +109,11 @@ make_noise_tile(void)
     cairo_set_operator(cr, CAIRO_OPERATOR_OVER);
 
     guint32 seed = 0x9e3779b9u;
-    for (int i = 0; i < 1300; i++) {
+    for (int i = 0; i < 600; i++) {
         seed = seed * 1103515245u + 12345u; double x = (seed >> 16) % N;
         seed = seed * 1103515245u + 12345u; double y = (seed >> 16) % N;
         seed = seed * 1103515245u + 12345u; double a = 0.04 + ((seed >> 16) % 100) / 100.0 * 0.14;
-        double len = ((seed >> 8) % 6 == 0) ? 2 + (seed >> 20) % 6 : 1; /* a few dashes: water, not TV static */
+        double len = ((seed >> 8) % 10 == 0) ? 2 + (seed >> 20) % 3 : 1; /* a few dashes: water, not TV static */
         cairo_set_source_rgba(cr, 0.78, 0.98, 0.95, a);
         cairo_rectangle(cr, x, y, 1, len);
         cairo_fill(cr);
@@ -206,7 +209,7 @@ on_draw_end(GtkWidget *w, cairo_t *cr, gpointer data)
         cairo_save(cr);
         cairo_set_operator(cr, CAIRO_OPERATOR_ADD);
         cairo_set_source_surface(cr, fx.ghost, 0, 0);
-        cairo_paint_with_alpha(cr, GHOST_GAIN);
+        cairo_paint_with_alpha(cr, fx.gain);
         cairo_restore(cr);
     }
 
@@ -277,7 +280,7 @@ on_frame(GtkWidget *w, GdkFrameClock *clock, gpointer data)
 
     if (st->following && cur < rest - ROLL_SNAP_PX) {
         double delta = rest - cur;
-        double speed = delta / ROLL_TAU;            /* px per second */
+        double speed = delta / roll_tau;            /* px per second */
         if (speed < ROLL_MIN_SPEED) speed = ROLL_MIN_SPEED;
         if (speed > ROLL_MAX_SPEED) speed = ROLL_MAX_SPEED;
         double step = speed * dt;                   /* steady belt, not an ease */
@@ -382,6 +385,12 @@ main(int argc, char **argv)
     const char *e;
     if ((e = g_getenv("PAPERTERM_GHOST")) != NULL) fx.decay = g_ascii_strtod(e, NULL);
     if ((e = g_getenv("PAPERTERM_NOISE")) != NULL) fx.noise_alpha = g_ascii_strtod(e, NULL);
+    if ((e = g_getenv("PAPERTERM_GHOST_GAIN")) != NULL) fx.gain = g_ascii_strtod(e, NULL);
+    if ((e = g_getenv("PAPERTERM_TAU")) != NULL) {
+        roll_tau = g_ascii_strtod(e, NULL);
+        if (roll_tau < 0.01) roll_tau = 0.01;
+        if (roll_tau > 0.50) roll_tau = 0.50;
+    }
     if (fx.decay < 0.0) fx.decay = 0.0;
     if (fx.noise_alpha < 0.0) fx.noise_alpha = 0.0;
     if (fx.noise_alpha > 0.0) make_noise_tile();
